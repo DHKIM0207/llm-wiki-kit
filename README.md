@@ -41,7 +41,7 @@ AI 코딩 에이전트(Claude Code, Codex)가 Obsidian 볼트를 **직접 쓰고
 플러그인으로 설치하면 이름에 접두사가 붙는다 — `/llm-wiki:wiki-query` 식. 평소엔 "위키에 넣어줘"처럼
 말로 요청하면 알아서 고른다.
 
-`skills/wiki-init/template/`에 새 볼트 뼈대(스키마 `AGENTS.md`, `index.md`, `log.md`, 폴더, `.gitignore`)가 있다.
+`skills/wiki-init/template/`에 새 볼트 뼈대(스키마 `AGENTS.md`, `index.md`, `index-sessions.md`, `log.md`, 폴더, `.gitignore`)가 있다.
 
 ## 설치 (Claude Code)
 
@@ -121,8 +121,9 @@ wiki/concepts/  기술·개념·방법론
 wiki/syntheses/ 여러 자료를 종합한 결론
 wiki/sessions/  코딩 에이전트 작업 기록
 wiki/ideas/     앞으로 개발·개선할 것
-wiki/index.md   카탈로그 — 질의 때 가장 먼저 읽는다
-wiki/log.md     시간순 기록 (append-only)
+wiki/index.md           허브 카탈로그 — 짧다
+wiki/index-sessions.md  세션 카탈로그 — 길어지므로 통째로 읽지 않고 찾는다
+wiki/log.md             시간순 기록 (append-only)
 AGENTS.md       스키마: 페이지 형식·불변 규칙 (함께 고쳐 나간다)
 ```
 
@@ -144,7 +145,27 @@ AGENTS.md       스키마: 페이지 형식·불변 규칙 (함께 고쳐 나간
 
 - Obsidian + `obsidian-git`(자동 커밋·동기화) + `dataview`(프론트매터 질의)
 - 셸 예제는 bash 기준 — Windows는 Git Bash
-- 검색 엔진은 필요 없다. 페이지 수백 개까지는 `index.md`로 충분하다.
+- 검색 엔진은 필요 없다. 찾기·점검 스크립트가 Python 3 표준 라이브러리만으로 돈다(아래 "커진 위키").
+
+## 커진 위키 (0.3.0)
+
+세션이 수백 개 쌓이면 `index.md`가 수십만 자가 되어, "인덱스 먼저 읽기"가 질문 하나에 십만 토큰을 쓴다.
+0.3.0은 카탈로그를 통째로 읽지 않게 바꿨다.
+
+| 스크립트 | 하는 일 |
+|---|---|
+| `skills/wiki-query/scripts/wiki_find.py "질문"` | 본문 전체에서 찾아 상위 8쪽을 경로·한 줄 요약·뒤집힘 표시와 함께 출력 (2천 자 안팎) |
+| `skills/wiki-lint/scripts/wiki_scan.py` | 깨진 링크·고아·카탈로그 누락·프론트매터·뒤집힘 표시를 한 번에 점검 (1초 이내) |
+| `skills/wiki-lint/scripts/wiki_scan.py --sweep` | `index.md`의 세션 줄을 `index-sessions.md`로 옮긴다 |
+
+- 세션 줄은 `wiki/index-sessions.md`에 한 줄(요약 200자 이내)씩, 읽지 않고 맨 아래에 붙인다. `log.md`도 같다.
+- **0.2.0 이하에서 만든 볼트**는 `wiki-lint`를 한 번 돌리면 `--sweep`으로 나눈다. 줄 내용은 그대로 옮긴다.
+  아직 옛 버전을 쓰는 기기가 `index.md`의 `## Sessions`에 줄을 붙여도 검색에는 걸리고, 다음 점검이 옮긴다.
+- 외부 서비스·LLM 호출·색인 파일이 없다. 테스트: `python -m unittest discover -s tests`
+
+300세션(본문 158만 자) 볼트에서 잰 값: `index.md` 통째 읽기 119,717토큰 → `wiki_find.py` 출력 평균 2,256자,
+직접 만든 질문 25개 모두 상위 8 안(인덱스 grep은 21개). 기계 점검은 bash 루프 57초 → 0.3초.
+찾은 뒤 페이지를 읽는 비용은 그대로다.
 
 ## 하지 않는 것
 

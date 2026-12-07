@@ -78,8 +78,9 @@ description: Use when new material needs to enter the LLM wiki — a document, a
 
 ### 6. index.md · log.md 갱신
 
-`wiki/index.md` — 새로 만든 페이지를 해당 범주에 추가
-`wiki/log.md` — 맨 아래에 추가:
+`wiki/index.md` — 새로 만든 페이지를 해당 범주에 한 줄(요약 200자 이내)로 추가.
+세션 기록은 여기가 아니라 `wiki/index-sessions.md`에 들어간다(`wiki-log`).
+`wiki/log.md` — **읽지 않고** 맨 아래에 붙인다(`cat >> … <<'EOF'`):
 
 ```
 ## [YYYY-MM-DD] ingest | <자료 제목>

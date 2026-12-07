@@ -16,7 +16,7 @@ description: Use BEFORE starting substantive work that could overlap knowledge a
 
 ## 핵심 원칙
 
-**인덱스를 먼저 읽고, 페이지로 파고들고, 인용과 함께 답한다.**
+**먼저 찾고(`wiki_find.py`), 페이지로 파고들고, 인용과 함께 답한다.**
 그리고 좋은 답변은 위키에 되돌려 넣는다.
 
 되돌려 넣지 않으면 사용자의 탐색 결과가 채팅 기록 속으로 사라진다.
@@ -32,24 +32,42 @@ description: Use BEFORE starting substantive work that could overlap knowledge a
 
 반대로 **먼저 참조한다**: 과거에 풀었을 법한 문제 · 이 환경 고유의 함정 ·
 특정 시스템·서버·설비·과제 · 예전에 내린 설계 결정을 다시 건드릴 때.
-애매하면 `index.md`만 훑어 관련 페이지 유무를 빠르게 판단한다.
+애매하면 `wiki_find.py`를 한 번 돌려 관련 페이지 유무를 빠르게 판단한다.
 
 - 새 자료를 넣을 때 → `wiki-ingest`
 - 위키 건강 점검 → `wiki-lint`
 
 ## 절차
 
-### 1. index.md 먼저
+### 1. `wiki_find.py`로 찾는다
 
-`<VAULT>/wiki/index.md`를 읽어(또는 좁은 조회면 그 안에서 grep해) 관련 페이지를 추린다.
-전체 위키를 grep부터 하지 않는다 — 인덱스가 그 일을 하라고 있는 파일이다.
+`<SKILL_DIR>`는 이 SKILL.md가 있는 디렉터리다(스킬 로드 때 표시되는 base directory).
 
 ```bash
-grep -i "키워드1\|키워드2" "<VAULT>/wiki/index.md"   # 인덱스 안에서 좁히기
+python "<SKILL_DIR>/scripts/wiki_find.py" --vault "<VAULT>" "질문을 문장 그대로"   # 맥·리눅스는 python3
+python "<SKILL_DIR>/scripts/wiki_find.py" --vault "<VAULT>" -k 5 --type session "질문"   # 개수·유형으로 좁히기
+python "<SKILL_DIR>/scripts/wiki_find.py" --vault "<VAULT>" --newest "주제 낱말"          # 같은 주제의 가장 늦은 기록부터
 ```
 
-인덱스에서 못 찾으면 그때 `wiki/` 전체 검색. 그리고 찾았다면 **인덱스에 누락이
-있다는 뜻이므로 고쳐둔다.**
+본문 전체에서 찾아 상위 8쪽을 **경로 · 한 줄 요약 · 뒤집힘 표시**와 함께 보여 준다(2천 자 안팎).
+`--vault`를 빼면 `vault-path`에 등록된 볼트를 쓴다. 준 경로가 볼트가 아니면 멈춘다. 조사·어미는 알아서 뗀다.
+결과가 어긋나면 낱말을 바꿔 한두 번 더 돌린다.
+
+카탈로그는 둘로 나뉘어 있다.
+
+| 파일 | 내용 | 읽는 법 |
+|---|---|---|
+| `<VAULT>/wiki/index.md` | 허브(개체·개념·종합·아이디어·자료) 목록 | 짧다. "무엇이 있나"를 볼 때 통째로 읽어도 된다 |
+| `<VAULT>/wiki/index-sessions.md` | 세션 한 줄 요약 (수백 줄) | **통째로 읽지 않는다.** `wiki_find.py`나 grep으로만 |
+
+`log.md`도 통째로 읽지 않는다 — `grep "^## \[" "<VAULT>/wiki/log.md" | tail -5`.
+
+Python이 없을 때만 grep으로 대신한다. 카탈로그 줄이 길 수 있으니 앞뒤만 잘라 본다:
+
+```bash
+grep -rli "낱말" "<VAULT>/wiki" --include='*.md' | head -20              # 어느 페이지에 있나
+grep -oiE ".{0,80}낱말.{0,80}" "<VAULT>/wiki/index-sessions.md" | head   # 카탈로그에서 앞뒤만
+```
 
 ### 2. 페이지를 읽고 링크를 따라간다
 
@@ -58,11 +76,11 @@ grep -i "키워드1\|키워드2" "<VAULT>/wiki/index.md"   # 인덱스 안에서
 
 **뒤집힌 결정을 현재 사실로 읽지 않는다.**
 
-- 인덱스 줄에 `⤳ 뒤집힘:`이 있거나 페이지에 `superseded_by`·`> [!warning] 뒤집힘` 경고가 있으면
+- `wiki_find.py` 출력에 `⚠ 뒤집힘 →`이 있거나, 카탈로그 줄에 `⤳ 뒤집힘:`이 있거나, 페이지에 `superseded_by`·`> [!warning] 뒤집힘` 경고가 있으면
   **가리키는 나중 페이지까지 따라가서** 그쪽으로 답한다. 옛 페이지는 "예전엔 X였으나 <날짜>에 Y로 바뀜"이라는
   경위로만 쓴다. `~~취소선~~` 문장도 같다 — 바로 뒤 `(→ …)`가 현재 내용이다.
 - "지금 어떻게 돼 있나"를 묻는 질문은 개체·개념 페이지(허브)의 현재 서술을 먼저 본다. 세션 페이지는 그날의 기록이다.
-- 같은 주제의 세션이 여럿이면 **가장 늦은 날짜의 것까지 확인한다.** 뒤집은 쪽이 아직 표시를 안 남겼을 수 있다.
+- 같은 주제의 세션이 여럿이면 **가장 늦은 날짜의 것까지 확인한다**(`wiki_find.py --newest "주제 낱말"`). 뒤집은 쪽이 아직 표시를 안 남겼을 수 있다.
   뒤집혔는데 표시가 없는 옛 페이지를 발견하면 답한 뒤 표시를 제안한다(`wiki-log` 5단계 방식).
 
 ### 3. 인용과 함께 답한다
@@ -128,7 +146,8 @@ grep -rn "^stage:" wiki/ideas/ | grep -v 완료      # 진행 중인 것
 
 | 실패 | 결과 |
 |---|---|
-| 인덱스 안 읽고 전체 grep | 느리고, 인덱스 누락이 방치됨 |
+| `index-sessions.md`·`log.md`를 통째로 읽음 | 질문 하나에 수만~십만 토큰. `wiki_find.py`면 2천 자 |
+| `wiki_find.py` 요약만 보고 답함 | 요약은 길잡이다. 페이지를 열어 읽고 인용한다 |
 | 출처 없이 답변 | 나중에 검증 불가 = 신뢰 못 함 |
 | 위키에 없는 걸 지식으로 채움 | 위키 내용과 모델 지식이 뒤섞여 오염 |
 | `contested` 페이지를 확정 사실로 인용 | 사용자가 낡은 정보로 판단 |
